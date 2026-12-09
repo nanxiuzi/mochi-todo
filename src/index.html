@@ -405,7 +405,8 @@
   .list-scroll {
     flex: 1;
     overflow-y: auto;
-    padding-right: 2px;
+    overflow-x: hidden;
+    padding: 0 3px;
   }
   .list-scroll::-webkit-scrollbar { width: 4px; }
   .list-scroll::-webkit-scrollbar-thumb { background: #E6CEAD; border-radius: 4px; }
@@ -824,6 +825,7 @@
       </div>
       <div class="tools">
         <button class="icon-btn" id="snipBtn" title="识别剪贴板图片 OCR（也可直接按自定义热键）">📷</button>
+        <button class="icon-btn" id="donateTopBtn" title="请小团子吃颗糖（支付宝赞助）">☕</button>
         <button class="icon-btn" id="moreBtn" title="更多">⋯</button>
         <button class="icon-btn" id="foldBtn" title="收起成小球">—</button>
         <div class="more-menu" id="moreMenu">
@@ -837,6 +839,17 @@
     </div>
 
     <div class="toast" id="toast"></div>
+
+    <div class="hotkey-panel" id="donatePanel">
+      <div class="hotkey-row" style="margin-bottom:6px">
+        <strong id="donateLabel">觉得好用？请小团子吃颗糖</strong>
+        <button class="confirm-cancel" id="donateCloseBtn" style="padding:2px 7px;font-size:11px">关闭</button>
+      </div>
+      <div style="text-align:center;margin-top:4px">
+        <img src="alipay.png" alt="Alipay" style="width:150px;height:150px;border-radius:10px;border:1.5px solid #EED6B5" />
+        <div class="hotkey-msg" id="donateHint">扫码用支付宝 / Alipay 赞助作者，感谢支持！</div>
+      </div>
+    </div>
 
     <div class="hotkey-panel" id="guidePanel">
       <div class="hotkey-row" style="margin-bottom:6px">
@@ -873,6 +886,11 @@
     </div>
 
     <div class="hotkey-panel" id="hotkeyPanel">
+      <div class="hotkey-row" style="margin-bottom:6px">
+        <strong id="settingsTitle">⚙ 设置</strong>
+        <button class="confirm-cancel" id="settingsCloseBtn" style="padding:2px 8px;font-size:11px">← 返回</button>
+      </div>
+      <div class="llm-divider" style="margin-top:0"></div>
       <div class="hotkey-row">
         <span id="langLabel">界面语言：</span>
         <button class="hotkey-btn" id="langToggleBtn">中文 / EN</button>
@@ -902,16 +920,6 @@
           <span id="llmAutoLabel">超过 30 字按 Enter 自动总结</span>
         </label>
         <span class="hotkey-msg" id="llmMsg" style="margin:0"></span>
-      </div>
-
-      <div class="llm-divider"></div>
-      <div class="hotkey-row">
-        <span id="donateLabel">觉得好用？请小团子吃颗糖</span>
-        <button class="confirm-cancel" id="donateToggleBtn" style="padding:3px 8px;font-size:11px">☕ 支付宝</button>
-      </div>
-      <div id="donateBox" style="display:none;text-align:center;margin-top:8px">
-        <img src="alipay.png" alt="Alipay" style="width:136px;height:136px;border-radius:10px;border:1.5px solid #EED6B5" />
-        <div class="hotkey-msg" id="donateHint">扫码用支付宝 / Alipay 赞助作者，感谢支持！</div>
       </div>
     </div>
 
@@ -1951,7 +1959,8 @@
     document.getElementById('doExportBtn').textContent = L.confirmExport;
     document.getElementById('pickDirBtn').textContent = L.pickDir;
     document.getElementById('donateLabel').textContent = lang === 'en' ? 'Enjoying MochiTodo?' : '觉得好用？请小团子吃颗糖';
-    document.getElementById('donateToggleBtn').textContent = lang === 'en' ? '☕ Alipay' : '☕ 支付宝';
+    document.getElementById('donateCloseBtn').textContent = lang === 'en' ? 'Close' : '关闭';
+    document.getElementById('donateTopBtn').title = lang === 'en' ? 'Buy Mochi a coffee (Alipay)' : '请小团子吃颗糖（支付宝赞助）';
     document.getElementById('donateHint').textContent = lang === 'en' ? 'Scan with Alipay to buy me a coffee!' : '扫码用支付宝赞助作者，感谢支持！';
     document.getElementById('hotkeyToggleBtn').textContent = lang === 'en' ? '⚙ Settings / AI' : '⚙ 设置 / 热键 / AI';
     document.getElementById('ghostBtn').textContent = lang === 'en' ? '◐ Translucent' : '◐ 切换半透明';
@@ -1960,6 +1969,8 @@
     document.getElementById('guideBtn').textContent = lang === 'en' ? '❓ Quick Guide' : '❓ 使用指南';
     document.getElementById('guideTitle').textContent = lang === 'en' ? 'MochiTodo Quick Guide' : '团子待办使用指南';
     document.getElementById('guideCloseBtn').textContent = lang === 'en' ? 'Close' : '关闭';
+    document.getElementById('settingsTitle').textContent = lang === 'en' ? '⚙ Settings' : '⚙ 设置';
+    document.getElementById('settingsCloseBtn').textContent = lang === 'en' ? '← Back' : '← 返回';
     document.getElementById('guideBody').innerHTML = lang === 'en'
       ? `• <b>3-in-1 Hotkey (${currentHotkey})</b>: Grabs selected text, or OCRs clipboard image, or opens the note.<br>• <b>Image OCR (📷)</b>: Take a screenshot (Win+Shift+S), then click 📷 or press hotkey.<br>• <b>AI Summary (✨)</b>: Configure any OpenAI-compatible API in ⚙ to condense long text.<br>• <b>Reminder (⏰)</b>: Hover a todo → click ⏰; Mochi hops down when time is up!<br>• <b>Edit &amp; Drag</b>: Double-click text to edit; drag Mochi/header to move; drag edges to resize.`
       : `• <b>热键三合一（${currentHotkey}）</b>：选中文字按热键直接取字；截完图按热键自动识图；都没选则唤起便签。<br>• <b>截图识图（📷）</b>：用 Win+Shift+S 或微信截图后，点 📷 或按热键离线提字。<br>• <b>AI 总结（✨）</b>：在 ⚙ 里填大模型配置，粘贴长文点 ✨ 自动提炼为 1 条待办（点击文字可展开原文）。<br>• <b>定时提醒（⏰）</b>：悬停待办点 ⏰ 设时间，到点小团子跳下来喊你。<br>• <b>编辑与窗口</b>：双击待办原地修改；拖顶部移动、拖边缘缩放，点 ↺ 还原大小。`;
@@ -1967,9 +1978,19 @@
     render();
   }
 
-  document.getElementById('donateToggleBtn').onclick = () => {
-    const box = document.getElementById('donateBox');
-    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  const donatePanel = document.getElementById('donatePanel');
+  document.getElementById('donateTopBtn').onclick = () => {
+    moreMenu.classList.remove('show');
+    guidePanel.classList.remove('show');
+    exportPanel.classList.remove('show');
+    hotkeyPanel.classList.remove('show');
+    donatePanel.classList.toggle('show');
+  };
+  document.getElementById('donateCloseBtn').onclick = () => {
+    donatePanel.classList.remove('show');
+  };
+  document.getElementById('settingsCloseBtn').onclick = () => {
+    hotkeyPanel.classList.remove('show');
   };
 
   document.getElementById('langToggleBtn').onclick = () => {
