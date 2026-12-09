@@ -2,6 +2,8 @@
 
 [English](#english) | [中文说明](#中文说明)
 
+![MochiTodo Preview](docs/preview.svg)
+
 ---
 
 <a id="english"></a>

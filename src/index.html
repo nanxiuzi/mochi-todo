@@ -423,6 +423,37 @@
     cursor: pointer;
   }
   .done-list.hidden { display: none; }
+  .done-filter {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 6px;
+  }
+  .done-filter.hidden { display: none; }
+  .done-search {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid #EED6B5;
+    background: #FFFDF7;
+    border-radius: 7px;
+    padding: 3px 7px;
+    font-size: 11px;
+    color: #4A3728;
+    outline: none;
+    font-family: inherit;
+    user-select: text;
+  }
+  .done-search:focus { border-color: #FF8A65; }
+  .done-date {
+    width: 108px;
+    flex-shrink: 0;
+    border: 1px solid #EED6B5;
+    background: #FFFDF7;
+    border-radius: 7px;
+    padding: 2px 5px;
+    font-size: 11px;
+    color: #4A3728;
+    outline: none;
+  }
 
   .celebrate-banner {
     display: none;
@@ -632,6 +663,10 @@
           <span id="doneToggleText">已完成 (0) ▾</span>
           <button class="clear-btn" id="clearDoneBtn">清空</button>
         </div>
+        <div class="done-filter" id="doneFilter">
+          <input class="done-search" id="doneSearchInput" placeholder="搜索已完成..." />
+          <input class="done-date" id="doneDateInput" type="date" title="按日期筛选（清空看全部）" />
+        </div>
         <div class="done-list" id="doneList"></div>
       </div>
     </div>
@@ -755,6 +790,9 @@
   const todoInput = document.getElementById('todoInput');
   const activeList = document.getElementById('activeList');
   const doneSection = document.getElementById('doneSection');
+  const doneFilter = document.getElementById('doneFilter');
+  const doneSearchInput = document.getElementById('doneSearchInput');
+  const doneDateInput = document.getElementById('doneDateInput');
   const doneList = document.getElementById('doneList');
   const doneToggleText = document.getElementById('doneToggleText');
   const celebrateBanner = document.getElementById('celebrateBanner');
@@ -926,18 +964,45 @@
     });
 
     doneSection.style.display = done.length ? 'block' : 'none';
-    doneToggleText.textContent = `已完成 (${done.length}) ${doneCollapsed ? '▸' : '▾'}`;
+    doneFilter.classList.toggle('hidden', doneCollapsed);
     doneList.classList.toggle('hidden', doneCollapsed);
+
+    const kw = (doneSearchInput.value || '').trim().toLowerCase();
+    const filterDate = doneDateInput.value || '';
+    const filteredDone = done.filter(item => {
+      if (filterDate) {
+        const d = item.createdAt ? new Date(item.createdAt) : new Date();
+        const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (ds !== filterDate) return false;
+      }
+      if (kw) {
+        const hay = `${item.text} ${item.rawText || ''}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+
+    const countLabel = (kw || filterDate) ? `${filteredDone.length}/${done.length}` : `${done.length}`;
+    doneToggleText.textContent = t().doneLabel(countLabel, doneCollapsed);
     doneList.innerHTML = '';
-    done.forEach(item => {
+    filteredDone.forEach(item => {
       const el = document.createElement('div');
       el.className = 'todo-item done';
       el.innerHTML = `
         <button class="check-btn" title="取消完成">✓</button>
-        <div class="todo-text"></div>
+        <div style="flex:1;min-width:0">
+          <div class="todo-text"></div>
+          <div class="todo-raw"></div>
+        </div>
         <button class="del-btn" title="删除">×</button>
       `;
-      el.querySelector('.todo-text').textContent = item.text;
+      const textEl = el.querySelector('.todo-text');
+      const rawEl = el.querySelector('.todo-raw');
+      textEl.textContent = item.text + (item.rawText ? ' ⋯' : '');
+      if (item.rawText) {
+        rawEl.textContent = item.rawText;
+        textEl.onclick = () => rawEl.classList.toggle('show');
+      }
       el.querySelector('.check-btn').onclick = () => toggleTodo(item.id);
       el.querySelector('.del-btn').onclick = () => deleteTodo(item.id);
       doneList.appendChild(el);
@@ -1149,6 +1214,8 @@
     doneCollapsed = !doneCollapsed;
     render();
   };
+  doneSearchInput.addEventListener('input', () => render());
+  doneDateInput.addEventListener('change', () => render());
 
   ballCircle.addEventListener('click', () => {
     manualFold = false;
