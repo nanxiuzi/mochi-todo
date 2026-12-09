@@ -31,6 +31,8 @@
 
 - **Jumping-Jack Mochi Reminders (`⏰`)**:
   - Set custom reminders per todo (`+1m`, `+15m`, `Tomorrow 12:00`, or any date/time). When time is up, the todo shakes & glows and Mochi hops onto it doing jumping jacks!
+
+<p align="center"><img src="docs/demo-reminder.png" width="280" alt="Jumping-Jack Mochi Reminder" /></p>
 - **Resizable & Convenient**:
   - Clean 3-button toolbar (`📷`, `⋯`, `—`), hover-to-reveal item actions, inline edit (double-click or `✎`), completed-todo date & fuzzy search, built-in **Chinese / English** toggle, and Quick Guide.
 
@@ -75,6 +77,8 @@ npm run tauri build    # Build standalone Windows installer (~5-10 MB)
 
 - **定时提醒 + 小团子开合跳（`⏰`）**：
   - 每条待办可设任意提醒时间（支持 `+1分`、`+15分`、`明天 12:00`），到点时该条待办持续震动发亮，小团子直接跳到待办条上做**开合跳**提醒你！
+
+<p align="center"><img src="docs/demo-reminder.png" width="280" alt="小团子开合跳定时提醒" /></p>
 - **实用细节**：
   - 顶部极简三按钮（`📷`、`⋯`、`—`），待办操作悬停浮现，阅读零干扰。
   - 支持自由缩放与 `↺` 一键还原、双击原地编辑、已完成区日期筛选 + 模糊搜索、内置中英文切换与使用指南。
