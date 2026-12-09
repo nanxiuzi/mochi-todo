@@ -56,6 +56,7 @@
   .mascot-svg {
     width: 112px;
     height: 74px;
+    pointer-events: none;
     transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
   .mascot-svg.cheer { transform: translateY(-4px) scale(1.06); }
@@ -622,11 +623,15 @@
       <div class="llm-divider"></div>
       <div class="hotkey-row">
         <span id="llmSectionTitle">大模型总结（OpenAI 兼容）</span>
-        <button class="hotkey-btn" id="saveLlmBtn">保存</button>
+        <div style="display:flex;gap:4px">
+          <button class="confirm-cancel" id="resetPromptBtn" style="padding:3px 7px;font-size:11px">恢复默认</button>
+          <button class="hotkey-btn" id="saveLlmBtn">保存</button>
+        </div>
       </div>
       <input class="llm-field" id="llmUrl" placeholder="Base URL，如 https://api.deepseek.com/v1" />
       <input class="llm-field" id="llmKey" type="password" placeholder="API Key (sk-...)" />
       <input class="llm-field" id="llmModel" placeholder="模型名，如 deepseek-chat / qwen-plus" />
+      <textarea class="llm-field" id="llmPromptInput" rows="3" style="resize:vertical;line-height:1.4" placeholder="自定义总结提示词（留空使用默认）"></textarea>
       <div class="llm-row">
         <label class="llm-check">
           <input type="checkbox" id="llmAuto" />
@@ -674,7 +679,7 @@
 
   <!-- Collapsed Ball View (Completed / Sleeping / Manual Fold) -->
   <div class="ball-view" id="ballView">
-    <div class="ball-circle" id="ballCircle" data-tauri-drag-region>
+    <div class="ball-circle" id="ballCircle">
       <svg id="ballSvgCompleted" viewBox="0 0 100 90" width="68" height="62" style="display:none">
         <path d="M33 26 Q28 12 39 19" fill="#FF8A65" stroke="#5C4033" stroke-width="3" stroke-linecap="round"/>
         <path d="M67 26 Q72 12 61 19" fill="#FF8A65" stroke="#5C4033" stroke-width="3" stroke-linecap="round"/>
@@ -1013,24 +1018,36 @@
   const llmUrlInput = document.getElementById('llmUrl');
   const llmKeyInput = document.getElementById('llmKey');
   const llmModelInput = document.getElementById('llmModel');
+  const llmPromptInput = document.getElementById('llmPromptInput');
   const llmAutoInput = document.getElementById('llmAuto');
   const llmMsg = document.getElementById('llmMsg');
 
   llmUrlInput.value = llmConfig.url || '';
   llmKeyInput.value = llmConfig.key || '';
   llmModelInput.value = llmConfig.model || '';
+  llmPromptInput.value = llmConfig.prompt || t().llmPrompt;
   llmAutoInput.checked = !!llmConfig.auto;
 
+  document.getElementById('resetPromptBtn').onclick = () => {
+    llmPromptInput.value = t().llmPrompt;
+    llmConfig.prompt = '';
+    localStorage.setItem(LLM_KEY, JSON.stringify(llmConfig));
+    llmMsg.className = 'hotkey-msg';
+    llmMsg.textContent = lang === 'en' ? 'Prompt reset' : '已恢复默认提示词';
+  };
+
   document.getElementById('saveLlmBtn').onclick = () => {
+    const customPrompt = llmPromptInput.value.trim();
     llmConfig = {
       url: llmUrlInput.value.trim().replace(/\/+$/, ''),
       key: llmKeyInput.value.trim(),
       model: llmModelInput.value.trim(),
+      prompt: customPrompt === t().llmPrompt ? '' : customPrompt,
       auto: llmAutoInput.checked
     };
     localStorage.setItem(LLM_KEY, JSON.stringify(llmConfig));
     llmMsg.className = 'hotkey-msg';
-    llmMsg.textContent = '已保存';
+    llmMsg.textContent = t().saved;
   };
 
   async function summarizeAndAdd(rawText) {
@@ -1058,7 +1075,7 @@
           messages: [
             {
               role: 'system',
-              content: t().llmPrompt
+              content: (llmConfig.prompt || '').trim() || t().llmPrompt
             },
             { role: 'user', content: text }
           ]
@@ -1217,7 +1234,33 @@
   doneSearchInput.addEventListener('input', () => render());
   doneDateInput.addEventListener('change', () => render());
 
+  const startDrag = (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest('button, input, textarea, label')) return;
+    window.__TAURI__?.window?.getCurrentWindow?.().startDragging();
+  };
+  document.querySelector('.mascot-bar').addEventListener('mousedown', startDrag);
+  document.querySelector('.toolbar').addEventListener('mousedown', startDrag);
+
+  let ballDownPos = null;
+  let ballDragged = false;
+  ballCircle.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    ballDownPos = { x: e.clientX, y: e.clientY };
+    ballDragged = false;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!ballDownPos || ballDragged) return;
+    if (Math.hypot(e.clientX - ballDownPos.x, e.clientY - ballDownPos.y) > 5) {
+      ballDragged = true;
+      ballDownPos = null;
+      window.__TAURI__?.window?.getCurrentWindow?.().startDragging();
+    }
+  });
+  window.addEventListener('mouseup', () => { ballDownPos = null; });
+
   ballCircle.addEventListener('click', () => {
+    if (ballDragged) { ballDragged = false; return; }
     manualFold = false;
     cardState = 'expanded';
     render();
@@ -1368,7 +1411,9 @@
     document.getElementById('recordHotkeyBtn').textContent = recordingHotkey ? L.recording : L.record;
     document.getElementById('hotkeyMsg').textContent = L.hotkeyHint;
     document.getElementById('llmSectionTitle').textContent = L.llmTitle;
+    document.getElementById('resetPromptBtn').textContent = lang === 'en' ? 'Reset' : '恢复默认';
     document.getElementById('saveLlmBtn').textContent = L.save;
+    if (!llmConfig.prompt) llmPromptInput.value = L.llmPrompt;
     document.getElementById('llmAutoLabel').textContent = L.llmAuto;
     todoInput.placeholder = L.inputPlaceholder;
     celebrateBanner.textContent = L.celebrate;

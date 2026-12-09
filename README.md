@@ -2,12 +2,12 @@
 
 [English](#english) | [中文说明](#中文说明)
 
-![MochiTodo Preview](docs/preview.svg)
-
 ---
 
 <a id="english"></a>
 ## English
+
+![MochiTodo Preview (English)](docs/preview-en.svg)
 
 **MochiTodo** is a lightweight, cute, always-on-top Windows desktop sticky note built with **Tauri v2** (Rust + WebView2). It helps you capture selected text or screenshot images into actionable todos with one hotkey — plus optional AI summarization.
 
@@ -43,6 +43,8 @@ npm run tauri build    # Build standalone Windows installer (~5-10 MB)
 
 <a id="中文说明"></a>
 ## 中文说明
+
+![团子待办便签预览（中文）](docs/preview.svg)
 
 **团子待办便签 (MochiTodo)** 是一款基于 **Tauri v2**（Rust + WebView2）开发的轻量级可爱风 Windows 置顶待办便签。支持一键抓取划选文字、离线识别截图文字，并可接入大模型把长段消息自动总结成简短待办。
 
