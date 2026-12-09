@@ -24,10 +24,15 @@
 - **OpenAI-Compatible LLM Summarization (`✨`)**:
   - Configure any OpenAI-compatible endpoint (DeepSeek, Qwen, Kimi, OpenAI, local Ollama) in `⚙`.
   - Turns long chat messages or requirement docs into concise, actionable todos while keeping the original text (and links) expandable on click.
+- **One-Click AI Work Summary Export (`↓`)**:
+  - Export raw todos grouped by date (`## YYYY-MM-DD`), **OR** turn casual daily notes into an executive-ready Markdown work report (Key Accomplishments / In Progress / Next Steps) without fabricating facts.
+
+![AI Work Summary Showcase (English)](docs/demo-summary-en.svg)
+
+- **Jumping-Jack Mochi Reminders (`⏰`)**:
+  - Set custom reminders per todo (`+1m`, `+15m`, `Tomorrow 12:00`, or any date/time). When time is up, the todo shakes & glows and Mochi hops onto it doing jumping jacks!
 - **Resizable & Convenient**:
-  - Drag edges to resize for reading long details; click `↺` to reset to `300×460`.
-  - Inline edit (double-click or `✎`), translucency toggle (`◐`), and Markdown export grouped by date (`## YYYY-MM-DD`) with date filter & folder picker (`↓`).
-  - Built-in **Chinese / English** UI toggle in `⚙`.
+  - Clean 3-button toolbar (`📷`, `⋯`, `—`), hover-to-reveal item actions, inline edit (double-click or `✎`), completed-todo date & fuzzy search, built-in **Chinese / English** toggle, and Quick Guide.
 
 ### Development & Build
 
@@ -61,10 +66,18 @@ npm run tauri build    # Build standalone Windows installer (~5-10 MB)
 - **大模型自动总结（`✨`）**：
   - 在 `⚙` 中配置任意 OpenAI 兼容接口（DeepSeek、通义千问、Kimi、OpenAI、本地 Ollama 等）。
   - 自动以「第一人称接收者」视角把一大段需求/聊天消息总结为简短待办，同时保留原文和链接，点击条目即可展开查看。
+- **一键生成 AI 工作总结（`↓`）**：
+  - 支持按 `## YYYY-MM-DD` 日期分组导出原始待办，更支持**✨ AI 工作总结**模式——把零散的流水账待办一键升维成结构化、结果导向、不编造事实的职场周报/日报直接导出 `.md`！
+
+| 零散待办记录 | 一键生成的 AI 工作总结 |
+| :---: | :---: |
+| ![零散待办](docs/demo-todos-zh.png) | ![AI工作总结](docs/demo-summary-zh.png) |
+
+- **定时提醒 + 小团子开合跳（`⏰`）**：
+  - 每条待办可设任意提醒时间（支持 `+1分`、`+15分`、`明天 12:00`），到点时该条待办持续震动发亮，小团子直接跳到待办条上做**开合跳**提醒你！
 - **实用细节**：
-  - 窗口可自由拉宽拉高查看详情，顶部 `↺` 一键还原 `300×460`。
-  - 支持双击或点 `✎` 原地编辑、半透明模式（`◐`）、按日期筛选并按 `## YYYY-MM-DD` 分组导出 Markdown（支持选目录，`↓`）。
-  - 内置 **中文 / English** 一键切换（`⚙` 设置面板顶部）。
+  - 顶部极简三按钮（`📷`、`⋯`、`—`），待办操作悬停浮现，阅读零干扰。
+  - 支持自由缩放与 `↺` 一键还原、双击原地编辑、已完成区日期筛选 + 模糊搜索、内置中英文切换与使用指南。
 
 ### 本地运行与打包
 

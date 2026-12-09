@@ -1,5 +1,6 @@
 mod capture;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::thread;
 use tauri::{
@@ -10,6 +11,7 @@ use tauri::{
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 struct CurrentShortcut(Mutex<String>);
+struct RingExpanded(AtomicBool);
 
 fn run_clipboard_ocr(app: AppHandle) {
     thread::spawn(move || {
@@ -38,6 +40,30 @@ fn ocr_clipboard(app: AppHandle) {
 fn reset_window_size(app: AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.set_size(LogicalSize::new(300.0, 460.0));
+    }
+}
+
+#[tauri::command]
+fn set_ring_mode(app: AppHandle, state: State<'_, RingExpanded>, active: bool) {
+    let was = state.0.swap(active, Ordering::SeqCst);
+    if was == active {
+        return;
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        let scale = w.scale_factor().unwrap_or(1.0);
+        let delta_logical = 120.0;
+        let delta_px = (delta_logical * scale) as i32;
+        if let (Ok(pos), Ok(size)) = (w.outer_position(), w.outer_size()) {
+            let cur_w = size.width as f64 / scale;
+            let cur_h = size.height as f64 / scale;
+            if active {
+                let _ = w.set_position(PhysicalPosition::new((pos.x - delta_px).max(0), pos.y));
+                let _ = w.set_size(LogicalSize::new(cur_w + delta_logical, cur_h));
+            } else {
+                let _ = w.set_size(LogicalSize::new((cur_w - delta_logical).max(260.0), cur_h));
+                let _ = w.set_position(PhysicalPosition::new(pos.x + delta_px, pos.y));
+            }
+        }
     }
 }
 
@@ -124,11 +150,13 @@ fn dock_right(window: &tauri::WebviewWindow) {
 pub fn run() {
     tauri::Builder::default()
         .manage(CurrentShortcut(Mutex::new("Alt+Shift+T".to_string())))
+        .manage(RingExpanded(AtomicBool::new(false)))
         .invoke_handler(tauri::generate_handler![
             get_hotkey,
             set_hotkey,
             ocr_clipboard,
             reset_window_size,
+            set_ring_mode,
             pick_export_dir,
             export_markdown
         ])
