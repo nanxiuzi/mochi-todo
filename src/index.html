@@ -680,9 +680,10 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    margin-top: 10px;
+    height: 100%;
     position: relative;
   }
+  .ball-view .hover-tip { display: none; }
   .ball-circle {
     width: 84px;
     height: 84px;
@@ -741,6 +742,7 @@
   }
   .ball-view:hover .hover-tip { opacity: 1; }
 
+  .app.collapsed { padding: 0; }
   .app.collapsed .mascot-bar,
   .app.collapsed .card { display: none; }
   .app.collapsed .ball-view { display: flex; }
@@ -1238,6 +1240,10 @@
 
     const isCollapsed = manualFold || cardState === 'completed' || cardState === 'sleeping';
     appEl.classList.toggle('collapsed', isCollapsed);
+    if (window.__lastCollapsed !== isCollapsed) {
+      window.__lastCollapsed = isCollapsed;
+      window.__TAURI__?.core?.invoke('set_collapsed_mode', { collapsed: isCollapsed })?.catch(() => {});
+    }
 
     if (isCollapsed) {
       ballCircle.classList.remove('completed', 'sleeping');
@@ -1246,20 +1252,20 @@
         ballSvgSleeping.style.display = 'block';
         ballBadge.className = 'ball-badge';
         ballBadge.textContent = active.length;
-        hoverTip.textContent = `待办：${active[0].text}`;
+        ballCircle.title = `待办：${active[0].text}`;
       } else if (cardState === 'completed') {
         ballCircle.classList.add('completed');
         ballSvgCompleted.style.display = 'block';
         ballSvgSleeping.style.display = 'none';
         ballBadge.className = 'ball-badge mint';
         ballBadge.textContent = '✓';
-        hoverTip.textContent = '今日待办已全部完成！点我展开';
+        ballCircle.title = '今日待办已全部完成！点我展开';
       } else {
         ballCircle.classList.add('sleeping');
         ballSvgCompleted.style.display = 'none';
         ballSvgSleeping.style.display = 'block';
         ballBadge.className = 'ball-badge hidden';
-        hoverTip.textContent = `点我展开，或按 ${currentHotkey} 记待办`;
+        ballCircle.title = `点我展开，或按 ${currentHotkey} 记待办`;
       }
       return;
     }

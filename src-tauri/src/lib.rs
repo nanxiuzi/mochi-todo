@@ -12,6 +12,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 struct CurrentShortcut(Mutex<String>);
 struct RingExpanded(AtomicBool);
+struct CollapsedWindowState(Mutex<(bool, f64, f64)>);
 
 fn run_clipboard_ocr(app: AppHandle) {
     thread::spawn(move || {
@@ -40,6 +41,49 @@ fn ocr_clipboard(app: AppHandle) {
 fn reset_window_size(app: AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.set_size(LogicalSize::new(300.0, 460.0));
+    }
+}
+
+#[tauri::command]
+fn set_collapsed_mode(
+    app: AppHandle,
+    state: State<'_, CollapsedWindowState>,
+    collapsed: bool,
+) {
+    let mut guard = state.0.lock().unwrap();
+    if guard.0 == collapsed {
+        return;
+    }
+    guard.0 = collapsed;
+
+    if let Some(w) = app.get_webview_window("main") {
+        let scale = w.scale_factor().unwrap_or(1.0);
+        let ball_size = 96.0;
+        if collapsed {
+            if let (Ok(pos), Ok(size)) = (w.outer_position(), w.outer_size()) {
+                let cur_w = size.width as f64 / scale;
+                let cur_h = size.height as f64 / scale;
+                if cur_w >= 200.0 && cur_h >= 200.0 {
+                    guard.1 = cur_w;
+                    guard.2 = cur_h;
+                }
+                let shift_x = ((cur_w - ball_size) / 2.0 * scale) as i32;
+                let _ = w.set_min_size(None::<LogicalSize<f64>>);
+                let _ = w.set_resizable(false);
+                let _ = w.set_size(LogicalSize::new(ball_size, ball_size));
+                let _ = w.set_position(PhysicalPosition::new((pos.x + shift_x).max(0), pos.y));
+            }
+        } else {
+            let saved_w = guard.1.max(260.0);
+            let saved_h = guard.2.max(240.0);
+            if let Ok(pos) = w.outer_position() {
+                let shift_x = ((saved_w - ball_size) / 2.0 * scale) as i32;
+                let _ = w.set_resizable(true);
+                let _ = w.set_min_size(Some(LogicalSize::new(260.0, 240.0)));
+                let _ = w.set_size(LogicalSize::new(saved_w, saved_h));
+                let _ = w.set_position(PhysicalPosition::new((pos.x - shift_x).max(0), pos.y));
+            }
+        }
     }
 }
 
@@ -151,11 +195,13 @@ pub fn run() {
     tauri::Builder::default()
         .manage(CurrentShortcut(Mutex::new("Alt+Shift+T".to_string())))
         .manage(RingExpanded(AtomicBool::new(false)))
+        .manage(CollapsedWindowState(Mutex::new((false, 300.0, 460.0))))
         .invoke_handler(tauri::generate_handler![
             get_hotkey,
             set_hotkey,
             ocr_clipboard,
             reset_window_size,
+            set_collapsed_mode,
             set_ring_mode,
             pick_export_dir,
             export_markdown
