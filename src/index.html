@@ -542,7 +542,7 @@
   <div class="card" id="card">
     <div class="toolbar">
       <div class="title-badge" data-tauri-drag-region>
-        <span>团子待办</span>
+        <span id="appTitle">团子待办</span>
         <span class="count-pill" id="countPill">0</span>
       </div>
       <div class="tools">
@@ -550,6 +550,7 @@
         <button class="icon-btn" id="hotkeyToggleBtn" title="修改热键 / 大模型">⚙</button>
         <button class="icon-btn" id="ghostBtn" title="切换半透明">◐</button>
         <button class="icon-btn" id="exportBtn" title="导出 Markdown 到桌面">↓</button>
+        <button class="icon-btn" id="resetSizeBtn" title="还原默认大小">↺</button>
         <button class="icon-btn" id="foldBtn" title="收起成小球">—</button>
       </div>
     </div>
@@ -577,14 +578,19 @@
 
     <div class="hotkey-panel" id="hotkeyPanel">
       <div class="hotkey-row">
-        <span>唤起热键：<span class="hotkey-kbd" id="hotkeyDisplay">Alt+Shift+T</span></span>
+        <span id="langLabel">界面语言：</span>
+        <button class="hotkey-btn" id="langToggleBtn">中文 / EN</button>
+      </div>
+      <div class="llm-divider"></div>
+      <div class="hotkey-row">
+        <span><span id="hotkeyLabel">唤起热键：</span><span class="hotkey-kbd" id="hotkeyDisplay">Alt+Shift+T</span></span>
         <button class="hotkey-btn" id="recordHotkeyBtn">点击录键</button>
       </div>
       <div class="hotkey-msg" id="hotkeyMsg">需包含 Ctrl / Alt / Shift + 字母或功能键</div>
 
       <div class="llm-divider"></div>
       <div class="hotkey-row">
-        <span>大模型总结（OpenAI 兼容）</span>
+        <span id="llmSectionTitle">大模型总结（OpenAI 兼容）</span>
         <button class="hotkey-btn" id="saveLlmBtn">保存</button>
       </div>
       <input class="llm-field" id="llmUrl" placeholder="Base URL，如 https://api.deepseek.com/v1" />
@@ -593,7 +599,7 @@
       <div class="llm-row">
         <label class="llm-check">
           <input type="checkbox" id="llmAuto" />
-          超过 30 字按 Enter 自动总结
+          <span id="llmAutoLabel">超过 30 字按 Enter 自动总结</span>
         </label>
         <span class="hotkey-msg" id="llmMsg" style="margin:0"></span>
       </div>
@@ -662,10 +668,78 @@
   const STORAGE_KEY = 'mochi_todos_v1';
   const HOTKEY_KEY = 'mochi_hotkey_v1';
   const LLM_KEY = 'mochi_llm_v1';
+  const LANG_KEY = 'mochi_lang_v1';
   let todos = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
   let currentHotkey = localStorage.getItem(HOTKEY_KEY) || 'Alt+Shift+T';
   let llmConfig = JSON.parse(localStorage.getItem(LLM_KEY) || '{"url":"https://api.deepseek.com/v1","key":"","model":"deepseek-chat","auto":true}');
+  let lang = localStorage.getItem(LANG_KEY) || 'zh';
   let recordingHotkey = false;
+
+  const I18N = {
+    zh: {
+      appTitle: '团子待办',
+      langLabel: '界面语言：',
+      langBtn: '切换 English',
+      hotkeyLabel: '唤起热键：',
+      record: '点击录键',
+      recording: '请按键...',
+      hotkeyHint: '需包含 Ctrl / Alt / Shift + 字母或功能键',
+      llmTitle: '大模型总结（OpenAI 兼容）',
+      save: '保存',
+      saved: '已保存',
+      llmAuto: '超过 30 字按 Enter 自动总结',
+      inputPlaceholder: '记待办或粘贴长文点 ✨...',
+      celebrate: '全部完成啦！5 秒后自动收起休息 ~',
+      doneLabel: (n, c) => `已完成 (${n}) ${c ? '▸' : '▾'}`,
+      clear: '清空',
+      exportDate: '导出日期：',
+      exportAll: '导出全部日期',
+      pickDir: '选目录',
+      dirPrefix: '目录：',
+      dirDefault: '桌面（默认）',
+      cancel: '取消',
+      confirmExport: '确认导出',
+      confirmTitle: '已取字，确认入库（可编辑）',
+      aiSum: '✨ AI总结',
+      directAdd: '直接加入',
+      tipActive: (t) => `待办：${t}`,
+      tipDone: '今日待办已全部完成！点我展开',
+      tipSleep: (k) => `点我展开，或按 ${k} 记待办`,
+      llmPrompt: '你是用户的私人待办提炼助手。用户粘贴的内容通常是别人发给用户的聊天消息或需求说明。请站在“用户自己要做什么”的视角，默认总结为【1条】简短、直接的中文待办（不超过20字）：1) 忽略消息开头称呼用户的名字或@人名，不要把称呼写进待办；2) 提炼最终要完成的核心事项（例如别人发来需求文档让看/开发，应总结为“完成XXX需求”而不是“查看某人文档”）；3) 不要把同一需求的细节拆成多条，只有明确包含多个独立任务时才拆行。每条一行，不要序号和解释。'
+    },
+    en: {
+      appTitle: 'MochiTodo',
+      langLabel: 'Language:',
+      langBtn: 'Switch 中文',
+      hotkeyLabel: 'Hotkey:',
+      record: 'Record',
+      recording: 'Press keys...',
+      hotkeyHint: 'Include Ctrl / Alt / Shift + a key',
+      llmTitle: 'LLM Summary (OpenAI-compatible)',
+      save: 'Save',
+      saved: 'Saved',
+      llmAuto: 'Auto-summarize on Enter (>30 chars)',
+      inputPlaceholder: 'Add todo or paste text & click ✨...',
+      celebrate: 'All done! Collapsing in 5s ~',
+      doneLabel: (n, c) => `Done (${n}) ${c ? '▸' : '▾'}`,
+      clear: 'Clear',
+      exportDate: 'Date:',
+      exportAll: 'Export all dates',
+      pickDir: 'Folder',
+      dirPrefix: 'Folder: ',
+      dirDefault: 'Desktop (default)',
+      cancel: 'Cancel',
+      confirmExport: 'Export',
+      confirmTitle: 'Captured text (editable)',
+      aiSum: '✨ AI Summary',
+      directAdd: 'Add directly',
+      tipActive: (t) => `Todo: ${t}`,
+      tipDone: 'All done! Click to expand',
+      tipSleep: (k) => `Click or press ${k} to add todo`,
+      llmPrompt: 'You are a personal todo assistant. The user pasted a message or requirement sent to them. Summarize what the user needs to do into ONE short, actionable English todo (under 12 words). Ignore greetings or the user\'s name at the start. Only split into multiple lines if there are clearly separate independent tasks. One per line, no numbering or extra text.'
+    }
+  };
+  const t = () => I18N[lang] || I18N.zh;
   let manualFold = false;
   let cardState = todos.some(t => !t.done) ? 'expanded' : 'sleeping';
   let doneCollapsed = false;
@@ -919,7 +993,7 @@
           messages: [
             {
               role: 'system',
-              content: '你是用户的私人待办提炼助手。用户粘贴的内容通常是别人发给用户的聊天消息或需求说明。请站在“用户自己要做什么”的视角，默认总结为【1条】简短、直接的中文待办（不超过20字）：1) 忽略消息开头称呼用户的名字或@人名，不要把称呼写进待办；2) 提炼最终要完成的核心事项（例如别人发来需求文档让看/开发，应总结为“完成XXX需求”而不是“查看某人文档”）；3) 不要把同一需求的细节拆成多条，只有明确包含多个独立任务时才拆行。每条一行，不要序号和解释。'
+              content: t().llmPrompt
             },
             { role: 'user', content: text }
           ]
@@ -976,6 +1050,9 @@
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2500);
   }
 
+  document.getElementById('resetSizeBtn').onclick = () => {
+    window.__TAURI__?.core?.invoke('reset_window_size');
+  };
   document.getElementById('foldBtn').onclick = () => {
     manualFold = true;
     render();
@@ -1024,19 +1101,32 @@
   document.getElementById('doExportBtn').onclick = async () => {
     const dateVal = exportDateInput.value || todayStr();
     const isAll = exportAllInput.checked;
-    const list = isAll
-      ? todos
-      : todos.filter(t => {
-          if (!t.createdAt) return true;
-          const d = new Date(t.createdAt);
-          const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-          return ds === dateVal;
-        });
+    const itemDate = (t) => {
+      if (!t.createdAt) return todayStr();
+      const d = new Date(t.createdAt);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const list = isAll ? todos : todos.filter(t => itemDate(t) === dateVal);
     const title = isAll ? '# 全部待办' : `# 待办 (${dateVal})`;
-    const body = list.map(t => {
-      const head = `- [${t.done ? 'x' : ' '}] ${t.text}`;
-      return t.rawText ? `${head}\n  > ${t.rawText.replace(/\r?\n/g, ' ')}` : head;
-    }).join('\n') || '（当日暂无待办）';
+    let body = '（暂无待办）';
+    if (list.length > 0) {
+      const groups = {};
+      list.forEach(t => {
+        const key = itemDate(t);
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(t);
+      });
+      body = Object.keys(groups)
+        .sort((a, b) => b.localeCompare(a))
+        .map(day => {
+          const lines = groups[day].map(t => {
+            const head = `- [${t.done ? 'x' : ' '}] ${t.text}`;
+            return t.rawText ? `${head}\n  > ${t.rawText.replace(/\r?\n/g, ' ')}` : head;
+          }).join('\n');
+          return `## ${day}\n\n${lines}`;
+        })
+        .join('\n\n');
+    }
     const md = `${title}\n\n${body}\n`;
     const filename = isAll ? `mochi-todos-all-${todayStr()}.md` : `mochi-todos-${dateVal}.md`;
     try {
@@ -1202,7 +1292,37 @@
     });
   }
 
-  render();
+  function applyLanguage() {
+    const L = t();
+    document.getElementById('appTitle').textContent = L.appTitle;
+    document.getElementById('langLabel').textContent = L.langLabel;
+    document.getElementById('langToggleBtn').textContent = L.langBtn;
+    document.getElementById('hotkeyLabel').textContent = L.hotkeyLabel;
+    document.getElementById('recordHotkeyBtn').textContent = recordingHotkey ? L.recording : L.record;
+    document.getElementById('hotkeyMsg').textContent = L.hotkeyHint;
+    document.getElementById('llmSectionTitle').textContent = L.llmTitle;
+    document.getElementById('saveLlmBtn').textContent = L.save;
+    document.getElementById('llmAutoLabel').textContent = L.llmAuto;
+    todoInput.placeholder = L.inputPlaceholder;
+    celebrateBanner.textContent = L.celebrate;
+    document.getElementById('clearDoneBtn').textContent = L.clear;
+    document.getElementById('confirmCancelBtn').textContent = L.cancel;
+    document.getElementById('confirmAiBtn').textContent = L.aiSum;
+    document.getElementById('confirmAddBtn').textContent = L.directAdd;
+    document.getElementById('exportCancelBtn').textContent = L.cancel;
+    document.getElementById('doExportBtn').textContent = L.confirmExport;
+    document.getElementById('pickDirBtn').textContent = L.pickDir;
+    exportDirDisplay.textContent = `${L.dirPrefix}${exportDir || L.dirDefault}`;
+    render();
+  }
+
+  document.getElementById('langToggleBtn').onclick = () => {
+    lang = lang === 'zh' ? 'en' : 'zh';
+    localStorage.setItem(LANG_KEY, lang);
+    applyLanguage();
+  };
+
+  applyLanguage();
 </script>
 </body>
 </html>

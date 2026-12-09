@@ -5,7 +5,7 @@ use std::thread;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, PhysicalPosition, State,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
@@ -32,6 +32,13 @@ fn run_clipboard_ocr(app: AppHandle) {
 #[tauri::command]
 fn ocr_clipboard(app: AppHandle) {
     run_clipboard_ocr(app);
+}
+
+#[tauri::command]
+fn reset_window_size(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.set_size(LogicalSize::new(300.0, 460.0));
+    }
 }
 
 #[tauri::command]
@@ -121,6 +128,7 @@ pub fn run() {
             get_hotkey,
             set_hotkey,
             ocr_clipboard,
+            reset_window_size,
             pick_export_dir,
             export_markdown
         ])
