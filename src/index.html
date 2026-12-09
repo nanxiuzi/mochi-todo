@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MochiTodo</title>
+<style>
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: "YouYuan", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #4A3728;
+  }
+
+  .app {
+    width: 100%;
+    height: 100%;
+    padding: 8px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: opacity 0.2s ease;
+  }
+  .app.ghost { opacity: 0.48; }
+  .toast {
+    display: none;
+    font-size: 11px;
+    color: #2B6E53;
+    background: #E9FAF3;
+    border: 1px solid #7BDCB5;
+    border-radius: 8px;
+    padding: 4px 8px;
+    margin-bottom: 6px;
+    text-align: center;
+  }
+  .toast.show { display: block; }
+
+  /* Mochi Monster perched on top */
+  .mascot-bar {
+    width: 100%;
+    height: 68px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    position: relative;
+    z-index: 3;
+    cursor: grab;
+  }
+  .mascot-bar:active { cursor: grabbing; }
+
+  .mascot-svg {
+    width: 112px;
+    height: 74px;
+    transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .mascot-svg.cheer { transform: translateY(-4px) scale(1.06); }
+
+  /* Main sticky card */
+  .card {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    margin-top: -12px;
+    background: #FFF8E7;
+    border: 2px dashed #EFCFA0;
+    border-radius: 16px;
+    box-shadow: 0 8px 20px rgba(92, 64, 51, 0.16);
+    padding: 16px 12px 10px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    transition: transform 0.18s ease;
+  }
+  .card.bounce { animation: cardBounce 0.2s ease; }
+  @keyframes cardBounce {
+    0% { transform: translateY(0); }
+    45% { transform: translateY(-3px); }
+    100% { transform: translateY(0); }
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .title-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #5C4033;
+    cursor: grab;
+  }
+  .count-pill {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #FF8A65;
+    color: #FFFDF9;
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tools {
+    display: flex;
+    gap: 4px;
+  }
+  .icon-btn {
+    border: none;
+    background: #F7EBDA;
+    color: #7A5C49;
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease;
+  }
+  .icon-btn:hover { background: #FFE0D4; color: #D85C37; }
+  .icon-btn.active { background: #FF8A65; color: #FFF; }
+
+  .hotkey-panel {
+    display: none;
+    background: #FFFDF7;
+    border: 1.5px solid #EED6B5;
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    font-size: 11.5px;
+  }
+  .hotkey-panel.show { display: block; }
+  .hotkey-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .hotkey-kbd {
+    background: #F7EBDA;
+    color: #5C4033;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-family: Consolas, monospace;
+    font-size: 11.5px;
+  }
+  .hotkey-btn {
+    border: none;
+    background: #FF8A65;
+    color: #FFF;
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .hotkey-btn.recording { background: #7BDCB5; color: #1E4D3B; }
+  .hotkey-msg {
+    margin-top: 5px;
+    font-size: 11px;
+    color: #8C7362;
+  }
+  .hotkey-msg.err { color: #D84B37; }
+  .llm-divider {
+    border-top: 1px dashed #EBD6B7;
+    margin: 8px 0;
+  }
+  .llm-field {
+    width: 100%;
+    border: 1px solid #EED6B5;
+    background: #FFF;
+    border-radius: 7px;
+    padding: 4px 7px;
+    font-size: 11px;
+    color: #4A3728;
+    margin-top: 5px;
+    outline: none;
+    font-family: inherit;
+    user-select: text;
+  }
+  .llm-field:focus { border-color: #FF8A65; }
+  .llm-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 6px;
+    gap: 6px;
+  }
+  .llm-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: #6B5240;
+    cursor: pointer;
+  }
+  .ai-btn {
+    border: none;
+    background: #FFE5D9;
+    color: #D85C37;
+    border-radius: 10px;
+    padding: 0 9px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .ai-btn:hover { background: #FFD3BF; }
+  .ai-btn:disabled { opacity: 0.5; cursor: wait; }
+
+  .confirm-box {
+    display: none;
+    background: #FFFDF7;
+    border: 1.5px solid #FF8A65;
+    border-radius: 12px;
+    padding: 8px;
+    margin-bottom: 8px;
+    box-shadow: 0 4px 12px rgba(255, 138, 101, 0.16);
+  }
+  .confirm-box.show { display: block; }
+  .confirm-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #D85C37;
+    margin-bottom: 5px;
+  }
+  .confirm-area {
+    width: 100%;
+    min-height: 64px;
+    max-height: 120px;
+    border: 1px solid #EED6B5;
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 12px;
+    color: #4A3728;
+    background: #FFF;
+    resize: vertical;
+    outline: none;
+    font-family: inherit;
+    user-select: text;
+  }
+  .confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .confirm-cancel {
+    border: none;
+    background: #F4EAE0;
+    color: #7A6252;
+    border-radius: 7px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .todo-input {
+    flex: 1;
+    border: 1.5px solid #EED6B5;
+    background: #FFFDF7;
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    color: #4A3728;
+    outline: none;
+    font-family: inherit;
+    user-select: text;
+  }
+  .todo-input:focus { border-color: #FF8A65; }
+  .todo-input::placeholder { color: #B49B85; }
+  .add-btn {
+    border: none;
+    background: #FF8A65;
+    color: #FFFDF9;
+    border-radius: 10px;
+    padding: 0 11px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .add-btn:hover { background: #F47852; }
+
+  .list-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .list-scroll::-webkit-scrollbar { width: 4px; }
+  .list-scroll::-webkit-scrollbar-thumb { background: #E6CEAD; border-radius: 4px; }
+
+  .todo-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 10px;
+    background: #FFFDF7;
+    border: 1px solid #F2E3CC;
+    margin-bottom: 6px;
+    transition: background 0.3s ease, transform 0.18s ease;
+  }
+  .todo-item.flash {
+    background: #FFE5D9;
+    border-color: #FF8A65;
+  }
+  .check-btn {
+    width: 17px;
+    height: 17px;
+    margin-top: 1px;
+    border-radius: 6px;
+    border: 2px solid #FF8A65;
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #FFF;
+    font-size: 11px;
+    padding: 0;
+  }
+  .todo-item.done .check-btn {
+    background: #7BDCB5;
+    border-color: #7BDCB5;
+  }
+  .todo-text {
+    flex: 1;
+    font-size: 12.5px;
+    line-height: 1.4;
+    word-break: break-word;
+    user-select: text;
+    cursor: pointer;
+  }
+  .todo-raw {
+    display: none;
+    margin-top: 5px;
+    padding: 6px 8px;
+    background: #FFF8E7;
+    border-radius: 7px;
+    font-size: 11px;
+    color: #7A6252;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-all;
+    user-select: text;
+  }
+  .todo-raw.show { display: block; }
+  .todo-item.done .todo-text {
+    text-decoration: line-through;
+    color: #A58F7C;
+  }
+  .del-btn {
+    border: none;
+    background: transparent;
+    color: #B8A08B;
+    cursor: pointer;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 16px;
+    line-height: 1;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    opacity: 0.45;
+    transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+  }
+  .todo-item:hover .del-btn { opacity: 1; }
+  .del-btn:hover { background: #FFE4DE; color: #E05A47; }
+  .edit-input {
+    width: 100%;
+    border: 1.5px solid #FF8A65;
+    background: #FFF;
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 12.5px;
+    color: #4A3728;
+    outline: none;
+    font-family: inherit;
+    user-select: text;
+  }
+
+  .done-section {
+    margin-top: 8px;
+    border-top: 1px dashed #EBD6B7;
+    padding-top: 6px;
+  }
+  .done-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #9A826E;
+    cursor: pointer;
+    margin-bottom: 6px;
+  }
+  .clear-btn {
+    border: none;
+    background: transparent;
+    color: #D47A5C;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .done-list.hidden { display: none; }
+
+  .celebrate-banner {
+    display: none;
+    text-align: center;
+    padding: 16px 8px;
+    color: #2B6E53;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .celebrate-banner.show { display: block; }
+
+  /* Collapsed ball mode */
+  .ball-view {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin-top: 10px;
+    position: relative;
+  }
+  .ball-circle {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    background: #FFF8E7;
+    border: 2.5px dashed #EFCFA0;
+    box-shadow: 0 6px 16px rgba(92, 64, 51, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.18s ease;
+  }
+  .ball-circle:hover { transform: scale(1.05); }
+  .ball-circle.completed {
+    background: #E9FAF3;
+    border: 2.5px solid #7BDCB5;
+  }
+  .ball-circle.sleeping {
+    opacity: 0.82;
+  }
+  .ball-badge {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #FF8A65;
+    color: #FFF;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ball-badge.mint { background: #7BDCB5; color: #1E4D3B; }
+  .ball-badge.hidden { display: none; }
+
+  .hover-tip {
+    margin-top: 8px;
+    max-width: 220px;
+    background: #FFFDF7;
+    border: 1.5px solid #EED6B5;
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    color: #5C4033;
+    box-shadow: 0 4px 12px rgba(92, 64, 51, 0.14);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+    text-align: center;
+  }
+  .ball-view:hover .hover-tip { opacity: 1; }
+
+  .app.collapsed .mascot-bar,
+  .app.collapsed .card { display: none; }
+  .app.collapsed .ball-view { display: flex; }
+
+  @keyframes floatZ {
+    0%, 100% { transform: translateY(0); opacity: 0.65; }
+    50% { transform: translateY(-3px); opacity: 1; }
+  }
+  .zzz { animation: floatZ 2s ease-in-out infinite; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- Expanded Mochi Monster -->
+  <div class="mascot-bar" data-tauri-drag-region>
+    <svg class="mascot-svg" id="mascotExpanded" viewBox="0 0 120 80" data-tauri-drag-region>
+      <path d="M40 26 Q34 10 47 18" fill="#FF8A65" stroke="#5C4033" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M80 26 Q86 10 73 18" fill="#FF8A65" stroke="#5C4033" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M22 66 C20 34 38 22 60 22 C82 22 100 34 98 66 Z" fill="#FFF3D1" stroke="#5C4033" stroke-width="3" stroke-linejoin="round"/>
+      <g id="eyesNormal">
+        <circle cx="46" cy="46" r="4" fill="#5C4033"/>
+        <circle cx="44.8" cy="44.8" r="1.3" fill="#FFF"/>
+        <circle cx="74" cy="46" r="4" fill="#5C4033"/>
+        <circle cx="72.8" cy="44.8" r="1.3" fill="#FFF"/>
+      </g>
+      <g id="eyesHappy" style="display:none">
+        <path d="M41 47 Q46 41 51 47" fill="none" stroke="#5C4033" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M69 47 Q74 41 79 47" fill="none" stroke="#5C4033" stroke-width="2.8" stroke-linecap="round"/>
+      </g>
+      <ellipse cx="36" cy="52" rx="5.5" ry="3.2" fill="#FFAB91" opacity="0.8"/>
+      <ellipse cx="84" cy="52" rx="5.5" ry="3.2" fill="#FFAB91" opacity="0.8"/>
+      <path d="M55 51 Q60 56 65 51" fill="none" stroke="#5C4033" stroke-width="2.6" stroke-linecap="round"/>
+      <ellipse cx="34" cy="67" rx="8" ry="6" fill="#FFF3D1" stroke="#5C4033" stroke-width="3"/>
+      <ellipse cx="86" cy="67" rx="8" ry="6" fill="#FFF3D1" stroke="#5C4033" stroke-width="3"/>
+    </svg>
+  </div>
+
+  <!-- Expanded Sticky Card -->
+  <div class="card" id="card">
+    <div class="toolbar">
+      <div class="title-badge" data-tauri-drag-region>
+        <span>团子待办</span>
+        <span class="count-pill" id="countPill">0</span>
+      </div>
+      <div class="tools">
+        <button class="icon-btn" id="snipBtn" title="识别剪贴板图片 OCR（也可直接按自定义热键）">📷</button>
+        <button class="icon-btn" id="hotkeyToggleBtn" title="修改热键 / 大模型">⚙</button>
+        <button class="icon-btn" id="ghostBtn" title="切换半透明">◐</button>
+        <button class="icon-btn" id="exportBtn" title="导出 Markdown 到桌面">↓</button>
+        <button class="icon-btn" id="foldBtn" title="收起成小球">—</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <div class="hotkey-panel" id="exportPanel">
+      <div class="hotkey-row">
+        <span>导出日期：</span>
+        <input class="llm-field" id="exportDate" type="date" style="width:130px;margin:0" />
+      </div>
+      <div class="llm-row">
+        <label class="llm-check">
+          <input type="checkbox" id="exportAll" />
+          导出全部日期
+        </label>
+        <button class="confirm-cancel" id="pickDirBtn" style="padding:3px 7px;font-size:11px">选目录</button>
+      </div>
+      <div class="hotkey-msg" id="exportDirDisplay" style="word-break:break-all">目录：桌面（默认）</div>
+      <div class="confirm-actions">
+        <button class="confirm-cancel" id="exportCancelBtn">取消</button>
+        <button class="hotkey-btn" id="doExportBtn">确认导出</button>
+      </div>
+    </div>
+
+    <div class="hotkey-panel" id="hotkeyPanel">
+      <div class="hotkey-row">
+        <span>唤起热键：<span class="hotkey-kbd" id="hotkeyDisplay">Alt+Shift+T</span></span>
+        <button class="hotkey-btn" id="recordHotkeyBtn">点击录键</button>
+      </div>
+      <div class="hotkey-msg" id="hotkeyMsg">需包含 Ctrl / Alt / Shift + 字母或功能键</div>
+
+      <div class="llm-divider"></div>
+      <div class="hotkey-row">
+        <span>大模型总结（OpenAI 兼容）</span>
+        <button class="hotkey-btn" id="saveLlmBtn">保存</button>
+      </div>
+      <input class="llm-field" id="llmUrl" placeholder="Base URL，如 https://api.deepseek.com/v1" />
+      <input class="llm-field" id="llmKey" type="password" placeholder="API Key (sk-...)" />
+      <input class="llm-field" id="llmModel" placeholder="模型名，如 deepseek-chat / qwen-plus" />
+      <div class="llm-row">
+        <label class="llm-check">
+          <input type="checkbox" id="llmAuto" />
+          超过 30 字按 Enter 自动总结
+        </label>
+        <span class="hotkey-msg" id="llmMsg" style="margin:0"></span>
+      </div>
+    </div>
+
+    <div class="confirm-box" id="confirmBox">
+      <div class="confirm-title" id="confirmTitle">已取字，确认入库（可编辑）</div>
+      <textarea class="confirm-area" id="confirmArea"></textarea>
+      <div class="confirm-actions">
+        <button class="confirm-cancel" id="confirmCancelBtn">取消</button>
+        <button class="ai-btn" id="confirmAiBtn" style="padding:4px 9px;font-size:11.5px">✨ AI总结</button>
+        <button class="hotkey-btn" id="confirmAddBtn">直接加入</button>
+      </div>
+    </div>
+
+    <div class="input-row">
+      <input class="todo-input" id="todoInput" placeholder="记待办或粘贴长文点 ✨..." />
+      <button class="ai-btn" id="aiBtn" title="AI 总结成待办">✨</button>
+      <button class="add-btn" id="addBtn">+</button>
+    </div>
+
+    <div class="celebrate-banner" id="celebrateBanner">
+      全部完成啦！5 秒后自动收起休息 ~
+    </div>
+
+    <div class="list-scroll" id="listScroll">
+      <div id="activeList"></div>
+      <div class="done-section" id="doneSection" style="display:none">
+        <div class="done-header" id="doneHeader">
+          <span id="doneToggleText">已完成 (0) ▾</span>
+          <button class="clear-btn" id="clearDoneBtn">清空</button>
+        </div>
+        <div class="done-list" id="doneList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Collapsed Ball View (Completed / Sleeping / Manual Fold) -->
+  <div class="ball-view" id="ballView">
+    <div class="ball-circle" id="ballCircle" data-tauri-drag-region>
+      <svg id="ballSvgCompleted" viewBox="0 0 100 90" width="68" height="62" style="display:none">
+        <path d="M33 26 Q28 12 39 19" fill="#FF8A65" stroke="#5C4033" stroke-width="3" stroke-linecap="round"/>
+        <path d="M67 26 Q72 12 61 19" fill="#FF8A65" stroke="#5C4033" stroke-width="3" stroke-linecap="round"/>
+        <path d="M22 46 Q10 34 18 28" fill="none" stroke="#5C4033" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M78 46 Q90 34 82 28" fill="none" stroke="#5C4033" stroke-width="3.2" stroke-linecap="round"/>
+        <ellipse cx="50" cy="54" rx="28" ry="24" fill="#FFF3D1" stroke="#5C4033" stroke-width="3"/>
+        <path d="M36 49 Q40 44 44 49" fill="none" stroke="#5C4033" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M56 49 Q60 44 64 49" fill="none" stroke="#5C4033" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M45 57 Q50 63 55 57" fill="none" stroke="#5C4033" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+      <svg id="ballSvgSleeping" viewBox="0 0 100 90" width="68" height="62">
+        <ellipse cx="50" cy="58" rx="30" ry="20" fill="#FFF3D1" stroke="#5C4033" stroke-width="3"/>
+        <path d="M35 42 Q32 33 40 37" fill="#FF8A65" stroke="#5C4033" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M65 42 Q68 33 60 37" fill="#FF8A65" stroke="#5C4033" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M37 56 Q41 60 45 56" fill="none" stroke="#5C4033" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M55 56 Q59 60 63 56" fill="none" stroke="#5C4033" stroke-width="2.4" stroke-linecap="round"/>
+        <text x="64" y="30" font-size="13" font-weight="800" fill="#8C7362" class="zzz">Zzz</text>
+      </svg>
+      <span class="ball-badge" id="ballBadge"></span>
+    </div>
+    <div class="hover-tip" id="hoverTip">点我展开，或按 Alt+Shift+T 记待办</div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'mochi_todos_v1';
+  const HOTKEY_KEY = 'mochi_hotkey_v1';
+  const LLM_KEY = 'mochi_llm_v1';
+  let todos = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  let currentHotkey = localStorage.getItem(HOTKEY_KEY) || 'Alt+Shift+T';
+  let llmConfig = JSON.parse(localStorage.getItem(LLM_KEY) || '{"url":"https://api.deepseek.com/v1","key":"","model":"deepseek-chat","auto":true}');
+  let recordingHotkey = false;
+  let manualFold = false;
+  let cardState = todos.some(t => !t.done) ? 'expanded' : 'sleeping';
+  let doneCollapsed = false;
+  let autoCollapseTimer = null;
+  let lastAddedId = null;
+
+  const appEl = document.getElementById('app');
+  const cardEl = document.getElementById('card');
+  const mascotExpanded = document.getElementById('mascotExpanded');
+  const eyesNormal = document.getElementById('eyesNormal');
+  const eyesHappy = document.getElementById('eyesHappy');
+  const countPill = document.getElementById('countPill');
+  const todoInput = document.getElementById('todoInput');
+  const activeList = document.getElementById('activeList');
+  const doneSection = document.getElementById('doneSection');
+  const doneList = document.getElementById('doneList');
+  const doneToggleText = document.getElementById('doneToggleText');
+  const celebrateBanner = document.getElementById('celebrateBanner');
+  const ballCircle = document.getElementById('ballCircle');
+  const ballBadge = document.getElementById('ballBadge');
+  const ballSvgCompleted = document.getElementById('ballSvgCompleted');
+  const ballSvgSleeping = document.getElementById('ballSvgSleeping');
+  const hoverTip = document.getElementById('hoverTip');
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+  }
+
+  function cheerMascot() {
+    eyesNormal.style.display = 'none';
+    eyesHappy.style.display = 'block';
+    mascotExpanded.classList.add('cheer');
+    setTimeout(() => {
+      eyesNormal.style.display = 'block';
+      eyesHappy.style.display = 'none';
+      mascotExpanded.classList.remove('cheer');
+    }, 600);
+  }
+
+  function addTodo(text, rawText = null) {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    clearTimeout(autoCollapseTimer);
+    const item = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      text: trimmed,
+      rawText: rawText && rawText !== trimmed ? rawText : null,
+      done: false,
+      createdAt: new Date().toISOString(),
+      dueAt: null,
+      source: null
+    };
+    todos.unshift(item);
+    lastAddedId = item.id;
+    manualFold = false;
+    cardState = 'expanded';
+    save();
+    render();
+    cardEl.classList.remove('bounce');
+    void cardEl.offsetWidth;
+    cardEl.classList.add('bounce');
+    setTimeout(() => { lastAddedId = null; }, 2000);
+  }
+
+  function toggleTodo(id) {
+    const t = todos.find(x => x.id === id);
+    if (!t) return;
+    t.done = !t.done;
+    save();
+    if (t.done) cheerMascot();
+
+    const remaining = todos.filter(x => !x.done).length;
+    clearTimeout(autoCollapseTimer);
+    if (remaining === 0 && todos.length > 0) {
+      celebrateBanner.classList.add('show');
+      autoCollapseTimer = setTimeout(() => {
+        celebrateBanner.classList.remove('show');
+        cardState = 'completed';
+        render();
+      }, 5000);
+    } else {
+      celebrateBanner.classList.remove('show');
+      if (remaining > 0) cardState = 'expanded';
+    }
+    render();
+  }
+
+  function deleteTodo(id) {
+    todos = todos.filter(x => x.id !== id);
+    save();
+    if (todos.length === 0) {
+      clearTimeout(autoCollapseTimer);
+      celebrateBanner.classList.remove('show');
+      cardState = 'sleeping';
+    }
+    render();
+  }
+
+  function render() {
+    const active = todos.filter(t => !t.done);
+    const done = todos.filter(t => t.done);
+    countPill.textContent = active.length;
+
+    const isCollapsed = manualFold || cardState === 'completed' || cardState === 'sleeping';
+    appEl.classList.toggle('collapsed', isCollapsed);
+
+    if (isCollapsed) {
+      ballCircle.classList.remove('completed', 'sleeping');
+      if (active.length > 0) {
+        ballSvgCompleted.style.display = 'none';
+        ballSvgSleeping.style.display = 'block';
+        ballBadge.className = 'ball-badge';
+        ballBadge.textContent = active.length;
+        hoverTip.textContent = `待办：${active[0].text}`;
+      } else if (cardState === 'completed') {
+        ballCircle.classList.add('completed');
+        ballSvgCompleted.style.display = 'block';
+        ballSvgSleeping.style.display = 'none';
+        ballBadge.className = 'ball-badge mint';
+        ballBadge.textContent = '✓';
+        hoverTip.textContent = '今日待办已全部完成！点我展开';
+      } else {
+        ballCircle.classList.add('sleeping');
+        ballSvgCompleted.style.display = 'none';
+        ballSvgSleeping.style.display = 'block';
+        ballBadge.className = 'ball-badge hidden';
+        hoverTip.textContent = `点我展开，或按 ${currentHotkey} 记待办`;
+      }
+      return;
+    }
+
+    activeList.innerHTML = '';
+    active.forEach(item => {
+      const el = document.createElement('div');
+      el.className = 'todo-item' + (item.id === lastAddedId ? ' flash' : '');
+      el.innerHTML = `
+        <button class="check-btn" title="完成"></button>
+        <div style="flex:1;min-width:0">
+          <div class="todo-text"></div>
+          <div class="todo-raw"></div>
+        </div>
+        <button class="del-btn edit-btn" title="编辑">✎</button>
+        <button class="del-btn remove-btn" title="删除">×</button>
+      `;
+      const textEl = el.querySelector('.todo-text');
+      const rawEl = el.querySelector('.todo-raw');
+      textEl.textContent = item.text + (item.rawText ? ' ⋯' : '');
+      if (item.rawText) {
+        rawEl.textContent = item.rawText;
+        textEl.title = '单击展开原文 / 双击编辑';
+        textEl.onclick = () => rawEl.classList.toggle('show');
+      } else {
+        textEl.title = '双击编辑';
+      }
+      const startEdit = () => {
+        const input = document.createElement('input');
+        input.className = 'edit-input';
+        input.value = item.text;
+        textEl.replaceWith(input);
+        input.focus();
+        input.select();
+        let done = false;
+        const commit = () => {
+          if (done) return;
+          done = true;
+          const v = input.value.trim();
+          if (v && v !== item.text) {
+            item.text = v;
+            save();
+          }
+          render();
+        };
+        input.onblur = commit;
+        input.onkeydown = (e) => {
+          if (e.key === 'Enter') commit();
+          if (e.key === 'Escape') { done = true; render(); }
+        };
+      };
+      textEl.ondblclick = (e) => { e.stopPropagation(); startEdit(); };
+      el.querySelector('.edit-btn').onclick = startEdit;
+      el.querySelector('.check-btn').onclick = () => toggleTodo(item.id);
+      el.querySelector('.remove-btn').onclick = () => deleteTodo(item.id);
+      activeList.appendChild(el);
+    });
+
+    doneSection.style.display = done.length ? 'block' : 'none';
+    doneToggleText.textContent = `已完成 (${done.length}) ${doneCollapsed ? '▸' : '▾'}`;
+    doneList.classList.toggle('hidden', doneCollapsed);
+    doneList.innerHTML = '';
+    done.forEach(item => {
+      const el = document.createElement('div');
+      el.className = 'todo-item done';
+      el.innerHTML = `
+        <button class="check-btn" title="取消完成">✓</button>
+        <div class="todo-text"></div>
+        <button class="del-btn" title="删除">×</button>
+      `;
+      el.querySelector('.todo-text').textContent = item.text;
+      el.querySelector('.check-btn').onclick = () => toggleTodo(item.id);
+      el.querySelector('.del-btn').onclick = () => deleteTodo(item.id);
+      doneList.appendChild(el);
+    });
+  }
+
+  const aiBtn = document.getElementById('aiBtn');
+  const llmUrlInput = document.getElementById('llmUrl');
+  const llmKeyInput = document.getElementById('llmKey');
+  const llmModelInput = document.getElementById('llmModel');
+  const llmAutoInput = document.getElementById('llmAuto');
+  const llmMsg = document.getElementById('llmMsg');
+
+  llmUrlInput.value = llmConfig.url || '';
+  llmKeyInput.value = llmConfig.key || '';
+  llmModelInput.value = llmConfig.model || '';
+  llmAutoInput.checked = !!llmConfig.auto;
+
+  document.getElementById('saveLlmBtn').onclick = () => {
+    llmConfig = {
+      url: llmUrlInput.value.trim().replace(/\/+$/, ''),
+      key: llmKeyInput.value.trim(),
+      model: llmModelInput.value.trim(),
+      auto: llmAutoInput.checked
+    };
+    localStorage.setItem(LLM_KEY, JSON.stringify(llmConfig));
+    llmMsg.className = 'hotkey-msg';
+    llmMsg.textContent = '已保存';
+  };
+
+  async function summarizeAndAdd(rawText) {
+    const text = rawText.trim();
+    if (!text) return;
+    if (!llmConfig.url || !llmConfig.key || !llmConfig.model) {
+      hotkeyPanel.classList.add('show');
+      hotkeyToggleBtn.classList.add('active');
+      llmMsg.className = 'hotkey-msg err';
+      llmMsg.textContent = '请先填好 URL / Key / 模型';
+      return;
+    }
+    aiBtn.disabled = true;
+    aiBtn.textContent = '…';
+    try {
+      const res = await fetch(`${llmConfig.url}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${llmConfig.key}`
+        },
+        body: JSON.stringify({
+          model: llmConfig.model,
+          temperature: 0.2,
+          messages: [
+            {
+              role: 'system',
+              content: '你是用户的私人待办提炼助手。用户粘贴的内容通常是别人发给用户的聊天消息或需求说明。请站在“用户自己要做什么”的视角，默认总结为【1条】简短、直接的中文待办（不超过20字）：1) 忽略消息开头称呼用户的名字或@人名，不要把称呼写进待办；2) 提炼最终要完成的核心事项（例如别人发来需求文档让看/开发，应总结为“完成XXX需求”而不是“查看某人文档”）；3) 不要把同一需求的细节拆成多条，只有明确包含多个独立任务时才拆行。每条一行，不要序号和解释。'
+            },
+            { role: 'user', content: text }
+          ]
+        })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const content = data?.choices?.[0]?.message?.content || '';
+      const lines = content
+        .split(/\r?\n/)
+        .map(s => s.replace(/^[\s\-*•\d.、]+/, '').trim())
+        .filter(Boolean);
+      if (lines.length === 0) {
+        addTodo(text);
+      } else {
+        lines.reverse().forEach(line => addTodo(line, text));
+      }
+      todoInput.value = '';
+    } catch (err) {
+      hotkeyPanel.classList.add('show');
+      hotkeyToggleBtn.classList.add('active');
+      llmMsg.className = 'hotkey-msg err';
+      llmMsg.textContent = `总结失败: ${err.message}`;
+    } finally {
+      aiBtn.disabled = false;
+      aiBtn.textContent = '✨';
+    }
+  }
+
+  aiBtn.onclick = () => summarizeAndAdd(todoInput.value);
+
+  document.getElementById('addBtn').onclick = () => {
+    addTodo(todoInput.value);
+    todoInput.value = '';
+    todoInput.focus();
+  };
+  todoInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      const val = todoInput.value.trim();
+      if (llmConfig.auto && llmConfig.key && val.length > 30) {
+        summarizeAndAdd(val);
+      } else {
+        addTodo(val);
+        todoInput.value = '';
+      }
+    }
+  });
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  function showToast(msg) {
+    clearTimeout(toastTimer);
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2500);
+  }
+
+  document.getElementById('foldBtn').onclick = () => {
+    manualFold = true;
+    render();
+  };
+  const ghostBtn = document.getElementById('ghostBtn');
+  ghostBtn.onclick = () => {
+    const on = appEl.classList.toggle('ghost');
+    ghostBtn.classList.toggle('active', on);
+  };
+  const exportBtn = document.getElementById('exportBtn');
+  const exportPanel = document.getElementById('exportPanel');
+  const exportDateInput = document.getElementById('exportDate');
+  const exportAllInput = document.getElementById('exportAll');
+  const exportDirDisplay = document.getElementById('exportDirDisplay');
+  const EXPORT_DIR_KEY = 'mochi_export_dir_v1';
+  let exportDir = localStorage.getItem(EXPORT_DIR_KEY) || '';
+
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  exportDateInput.value = todayStr();
+  exportDirDisplay.textContent = `目录：${exportDir || '桌面（默认）'}`;
+
+  exportBtn.onclick = () => {
+    const open = exportPanel.classList.toggle('show');
+    exportBtn.classList.toggle('active', open);
+    if (open) exportDateInput.value = todayStr();
+  };
+  document.getElementById('exportCancelBtn').onclick = () => {
+    exportPanel.classList.remove('show');
+    exportBtn.classList.remove('active');
+  };
+  document.getElementById('pickDirBtn').onclick = async () => {
+    try {
+      const picked = await window.__TAURI__.core.invoke('pick_export_dir');
+      if (picked) {
+        exportDir = picked;
+        localStorage.setItem(EXPORT_DIR_KEY, exportDir);
+        exportDirDisplay.textContent = `目录：${exportDir}`;
+      }
+    } catch (err) {
+      showToast(`选目录失败：${err}`);
+    }
+  };
+  document.getElementById('doExportBtn').onclick = async () => {
+    const dateVal = exportDateInput.value || todayStr();
+    const isAll = exportAllInput.checked;
+    const list = isAll
+      ? todos
+      : todos.filter(t => {
+          if (!t.createdAt) return true;
+          const d = new Date(t.createdAt);
+          const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          return ds === dateVal;
+        });
+    const title = isAll ? '# 全部待办' : `# 待办 (${dateVal})`;
+    const body = list.map(t => {
+      const head = `- [${t.done ? 'x' : ' '}] ${t.text}`;
+      return t.rawText ? `${head}\n  > ${t.rawText.replace(/\r?\n/g, ' ')}` : head;
+    }).join('\n') || '（当日暂无待办）';
+    const md = `${title}\n\n${body}\n`;
+    const filename = isAll ? `mochi-todos-all-${todayStr()}.md` : `mochi-todos-${dateVal}.md`;
+    try {
+      await window.__TAURI__.core.invoke('export_markdown', { dir: exportDir, filename, content: md });
+      exportPanel.classList.remove('show');
+      exportBtn.classList.remove('active');
+      showToast(`已导出：${filename}`);
+    } catch (err) {
+      showToast(`导出失败：${err}`);
+    }
+  };
+  document.getElementById('clearDoneBtn').onclick = (e) => {
+    e.stopPropagation();
+    todos = todos.filter(t => !t.done);
+    save();
+    if (todos.length === 0) cardState = 'sleeping';
+    render();
+  };
+  document.getElementById('doneHeader').onclick = () => {
+    doneCollapsed = !doneCollapsed;
+    render();
+  };
+
+  ballCircle.addEventListener('click', () => {
+    manualFold = false;
+    cardState = 'expanded';
+    render();
+    todoInput.focus();
+  });
+
+  const hotkeyToggleBtn = document.getElementById('hotkeyToggleBtn');
+  const hotkeyPanel = document.getElementById('hotkeyPanel');
+  const hotkeyDisplay = document.getElementById('hotkeyDisplay');
+  const recordHotkeyBtn = document.getElementById('recordHotkeyBtn');
+  const hotkeyMsg = document.getElementById('hotkeyMsg');
+
+  hotkeyDisplay.textContent = currentHotkey;
+
+  async function applyHotkey(combo) {
+    if (!window.__TAURI__?.core?.invoke) {
+      currentHotkey = combo;
+      localStorage.setItem(HOTKEY_KEY, combo);
+      hotkeyDisplay.textContent = combo;
+      return true;
+    }
+    try {
+      const saved = await window.__TAURI__.core.invoke('set_hotkey', { shortcutStr: combo });
+      currentHotkey = saved;
+      localStorage.setItem(HOTKEY_KEY, saved);
+      hotkeyDisplay.textContent = saved;
+      hotkeyMsg.className = 'hotkey-msg';
+      hotkeyMsg.textContent = `已生效：${saved}`;
+      render();
+      return true;
+    } catch (err) {
+      hotkeyMsg.className = 'hotkey-msg err';
+      hotkeyMsg.textContent = String(err);
+      return false;
+    }
+  }
+
+  hotkeyToggleBtn.onclick = () => {
+    const open = hotkeyPanel.classList.toggle('show');
+    hotkeyToggleBtn.classList.toggle('active', open);
+    if (!open) {
+      recordingHotkey = false;
+      recordHotkeyBtn.classList.remove('recording');
+      recordHotkeyBtn.textContent = '点击录键';
+    }
+  };
+
+  recordHotkeyBtn.onclick = () => {
+    recordingHotkey = !recordingHotkey;
+    recordHotkeyBtn.classList.toggle('recording', recordingHotkey);
+    recordHotkeyBtn.textContent = recordingHotkey ? '请按键...' : '点击录键';
+    hotkeyMsg.className = 'hotkey-msg';
+    hotkeyMsg.textContent = recordingHotkey ? '按下新组合键（Esc 取消）' : '需包含 Ctrl / Alt / Shift + 字母或功能键';
+  };
+
+  window.addEventListener('keydown', async (e) => {
+    if (!recordingHotkey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      recordingHotkey = false;
+      recordHotkeyBtn.classList.remove('recording');
+      recordHotkeyBtn.textContent = '点击录键';
+      hotkeyMsg.textContent = '已取消';
+      return;
+    }
+    if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return;
+    const mods = [];
+    if (e.ctrlKey) mods.push('Ctrl');
+    if (e.altKey) mods.push('Alt');
+    if (e.shiftKey) mods.push('Shift');
+    if (mods.length === 0) {
+      hotkeyMsg.className = 'hotkey-msg err';
+      hotkeyMsg.textContent = '请至少搭配 Ctrl / Alt / Shift 之一';
+      return;
+    }
+    const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+    const combo = [...mods, key].join('+');
+    recordingHotkey = false;
+    recordHotkeyBtn.classList.remove('recording');
+    recordHotkeyBtn.textContent = '点击录键';
+    await applyHotkey(combo);
+  }, true);
+
+  if (currentHotkey !== 'Alt+Shift+T') {
+    applyHotkey(currentHotkey);
+  }
+
+  const confirmBox = document.getElementById('confirmBox');
+  const confirmTitle = document.getElementById('confirmTitle');
+  const confirmArea = document.getElementById('confirmArea');
+
+  document.getElementById('snipBtn').onclick = () => {
+    window.__TAURI__?.core?.invoke('ocr_clipboard');
+  };
+  document.getElementById('confirmCancelBtn').onclick = () => {
+    confirmBox.classList.remove('show');
+  };
+  document.getElementById('confirmAddBtn').onclick = () => {
+    addTodo(confirmArea.value);
+    confirmBox.classList.remove('show');
+  };
+  document.getElementById('confirmAiBtn').onclick = async () => {
+    const text = confirmArea.value;
+    confirmBox.classList.remove('show');
+    await summarizeAndAdd(text);
+  };
+  confirmArea.addEventListener('keydown', e => {
+    if (e.key === 'Escape') confirmBox.classList.remove('show');
+    if (e.key === 'Enter' && e.ctrlKey) {
+      addTodo(confirmArea.value);
+      confirmBox.classList.remove('show');
+    }
+  });
+
+  if (window.__TAURI__?.event?.listen) {
+    window.__TAURI__.event.listen('hotkey-trigger', () => {
+      manualFold = false;
+      cardState = 'expanded';
+      render();
+      todoInput.focus();
+    });
+    window.__TAURI__.event.listen('captured-text', (e) => {
+      manualFold = false;
+      cardState = 'expanded';
+      render();
+      confirmTitle.textContent = '已取字，确认入库（可编辑）';
+      confirmArea.value = String(e.payload || '');
+      confirmBox.classList.add('show');
+      confirmArea.focus();
+    });
+    window.__TAURI__.event.listen('capture-error', (e) => {
+      manualFold = false;
+      cardState = 'expanded';
+      render();
+      confirmTitle.textContent = `取字提示：${e.payload}`;
+      confirmArea.value = '';
+      confirmBox.classList.add('show');
+    });
+  }
+
+  render();
+</script>
+</body>
+</html>
